@@ -1,0 +1,28 @@
+"""Konstanten."""
+
+DOMAIN = "auto_recipe"
+PICNIC_DOMAIN = "picnic"
+
+PANEL_URL = "rezepte"
+PANEL_TITLE = "Rezepte"
+PANEL_ICON = "mdi:chef-hat"
+PANEL_ELEMENT = "auto-recipe-panel"
+STATIC_URL = "/auto_recipe_static"
+
+EVENT_SHARE = "mobile_app.share"
+
+DEFAULT_PORTIONS = 4
+HISTORY_LIMIT = 20
+
+DEFAULT_PANTRY = [
+    "Salz",
+    "Pfeffer",
+    "Zucker",
+    "Mehl",
+    "Öl",
+    "Olivenöl",
+    "Sonnenblumenöl",
+    "Essig",
+    "Wasser",
+    "Paprikapulver",
+]

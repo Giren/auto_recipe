@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Recipes for Picnic",
+        "description": "Adds a \"Rezepte\" page to the sidebar. The cart is filled through the Picnic integration, which must already be set up."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "The integration is already set up."
+    }
+  }
+}

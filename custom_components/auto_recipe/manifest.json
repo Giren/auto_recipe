@@ -1,0 +1,15 @@
+{
+  "domain": "auto_recipe",
+  "name": "Rezepte für Picnic",
+  "after_dependencies": ["mobile_app", "picnic"],
+  "codeowners": ["@Giren"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
+  "documentation": "https://github.com/Giren/auto_recipe",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/Giren/auto_recipe/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}
