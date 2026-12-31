@@ -1,6 +1,6 @@
 # auto_recipe
 
-Eigene Home-Assistant-Integration: Rezepte per Link, Foto oder Text sammeln, passende Picnic-Produkte prüfen und mit einem Tipp in den Picnic-Warenkorb legen. Bestellt wird in der Picnic-App.
+Eigene Home-Assistant-Integration: Rezepte per Link, YouTube-Video, Foto oder Text sammeln, passende Picnic-Produkte prüfen und mit einem Tipp in den Picnic-Warenkorb legen. Bestellt wird in der Picnic-App.
 
 Inoffiziell, ohne Verbindung zu Picnic.
 
@@ -20,10 +20,12 @@ Danach steht **Rezepte** in der Seitenleiste.
 
 ## Benutzung
 
-1. **Rezept hinzufügen:** Link einfügen, Foto der Zutatenliste wählen oder Text eingeben. Links lassen sich auch vom Handy über **Teilen > Home Assistant** schicken.
+1. **Rezept hinzufügen:** Link zu einer Rezeptseite oder einem YouTube-Video einfügen, Foto der Zutatenliste wählen oder Text eingeben. Bei YouTube wird die Videobeschreibung gelesen, die Zutaten müssen also dort stehen. Links lassen sich auch vom Handy über **Teilen > Home Assistant** schicken.
 2. **Portionen prüfen.** Mehrere Rezepte lassen sich sammeln, gleiche Zutaten werden addiert.
 3. **Produkte suchen**, Auswahl und Mengen prüfen.
-4. **In den Warenkorb.** Die letzten 20 Rezepte bleiben unter „Zuletzt eingekauft“.
+4. **In den Warenkorb.** Bestellt wird danach in der Picnic-App.
+
+Jedes hinzugefügte Rezept landet im **Rezeptbuch**, samt Quelle (Link, Video, Foto oder Text). Dort lässt es sich durchsuchen, öffnen und mit **Einkaufen** wieder in den Einkauf übernehmen. Gespeichert werden die 100 zuletzt genutzten Rezepte.
 
 Wählst du ein anderes Produkt oder einen anderen Suchbegriff, wird das für die Zutat gemerkt. Vorräte und gemerkte Produkte stehen unter **Vorräte**.
 
@@ -33,14 +35,18 @@ Wählst du ein anderes Produkt oder einen anderen Suchbegriff, wird das für die
 |---|---|
 | `core/ingredients.py` | Zutatenzeilen zerlegen, umrechnen, addieren |
 | `core/recipe.py` | Rezept aus Webseite (schema.org) oder Text lesen |
+| `core/youtube.py` | Zutaten aus Videobeschreibungen lesen |
 | `core/matching.py` | Produkte bewerten, Packungen berechnen |
-| `fetch.py` | Rezeptseiten laden, Heimnetz sperren |
+| `fetch.py` | Rezeptseiten und Videobeschreibungen laden, Heimnetz sperren |
 | `picnic.py` | Suche und Warenkorb über die Picnic-Integration |
 | `manager.py` | Zustand und Abläufe |
 | `websocket.py` | Befehle der Oberfläche |
-| `frontend/` | Seite und lokale Texterkennung |
+| `frontend/auto-recipe-panel.js` | Seite |
+| `frontend/photo-image.js` | Foto aufbereiten: Schatten, Spiegelungen, Dark Mode |
+| `frontend/photo-layout.js` | Erkannte Wörter zu Zutatenzeilen zusammensetzen |
+| `frontend/ocr/` | Lokale Texterkennung |
 
-`core/` hängt nicht von Home Assistant ab: `pip install pytest && pytest`
+`core/` hängt nicht von Home Assistant ab: `pip install pytest && pytest`. Die Fotozeilen prüft `node --test tests/*.mjs` (ab Node 22).
 
 ## Regeln
 
@@ -52,14 +58,15 @@ Wählst du ein anderes Produkt oder einen anderen Suchbegriff, wird das für die
 
 ## Datenschutz
 
-- Fotos werden im Browser gelesen und nicht hochgeladen.
+- Fotos werden im Browser gelesen. Eine verkleinerte Kopie ohne Metadaten speichert dein Home Assistant als Quelle (`auto_recipe_photos/`), sonst geht sie nirgendwohin. Löschst du das Rezept, verschwindet auch das Foto.
 - Rezepte, Vorräte und gemerkte Produkte liegen nur in Home Assistant (`.storage/auto_recipe`).
 - Diese Integration liest oder speichert kein Picnic-Passwort. Sie nutzt die Verbindung der Picnic-Integration.
-- Nach außen gehen Abrufe der Rezeptseiten, Picnic-Anfragen und Produktbilder.
+- Nach außen gehen Abrufe der Rezeptseiten und von YouTube, Picnic-Anfragen sowie Rezept- und Produktbilder.
 
 ## Grenzen
 
 - Der Zugriff auf Picnic ist inoffiziell und kann nach Änderungen ausfallen.
+- Die YouTube-Beschreibung kommt über eine undokumentierte Schnittstelle von YouTube und kann nach Änderungen ausfallen.
 - Handschrift wird kaum erkannt. Manche Rezeptseiten sperren automatische Abrufe, dann hilft „Text eingeben“.
 
 ## Fremde Bestandteile

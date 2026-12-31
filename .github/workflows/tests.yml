@@ -15,6 +15,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - run: pip install pytest
       - run: pytest -q tests
       - run: node --check --input-type=module < custom_components/auto_recipe/frontend/auto-recipe-panel.js
+      - run: node --test tests/*.mjs

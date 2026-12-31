@@ -14,9 +14,11 @@ from aiohttp.resolver import ThreadedResolver
 from homeassistant.util.ssl import get_default_context
 
 from .core.recipe import RecipeError
+from .core.youtube import read_next, read_player
 
 MAX_BYTES = 6 * 1024 * 1024
 MAX_REDIRECTS = 5
+YOUTUBE_API = "https://youtubei.googleapis.com/youtubei/v1"
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible; HomeAssistant auto_recipe)",
     "Accept": "text/html,application/xhtml+xml",
@@ -70,17 +72,52 @@ def check_url(url: str) -> str:
     return url
 
 
-async def fetch_html(url: str) -> tuple[str, str]:
-    """Seite laden; liefert HTML und die endgueltige Adresse."""
+def _session() -> aiohttp.ClientSession:
     connector = aiohttp.TCPConnector(
         resolver=PublicResolver(), ssl=get_default_context()
     )
+    return aiohttp.ClientSession(
+        connector=connector, timeout=aiohttp.ClientTimeout(total=25), headers=HEADERS
+    )
+
+
+async def fetch_video(video_id: str) -> tuple[str, str]:
+    """Titel und Beschreibung eines YouTube-Videos laden, ohne Konto oder Schluessel."""
+    payload = {
+        "context": {
+            "client": {
+                "clientName": "WEB",
+                "clientVersion": "2.20261201.00.00",
+                "hl": "de",
+                "gl": "DE",
+            }
+        },
+        "videoId": video_id,
+    }
     try:
-        async with aiohttp.ClientSession(
-            connector=connector,
-            timeout=aiohttp.ClientTimeout(total=25),
-            headers=HEADERS,
-        ) as session:
+        async with _session() as session:
+            # Der zweite Dienst springt ein, wenn der erste nichts liefert.
+            for name, read in (("next", read_next), ("player", read_player)):
+                async with session.post(
+                    f"{YOUTUBE_API}/{name}?prettyPrint=false", json=payload
+                ) as response:
+                    if response.status != 200:
+                        continue
+                    title, description = read(await response.json(content_type=None))
+                if title and description:
+                    return title, description
+    except (aiohttp.ClientError, TimeoutError, OSError, ValueError) as err:
+        raise RecipeError("YouTube ist nicht erreichbar.") from err
+    raise RecipeError(
+        "YouTube gibt die Beschreibung dieses Videos nicht heraus. "
+        "Kopiere die Zutaten und füge sie als Text ein."
+    )
+
+
+async def fetch_html(url: str) -> tuple[str, str]:
+    """Seite laden; liefert HTML und die endgueltige Adresse."""
+    try:
+        async with _session() as session:
             for _ in range(MAX_REDIRECTS + 1):
                 check_url(url)
                 async with session.get(url, allow_redirects=False) as response:
