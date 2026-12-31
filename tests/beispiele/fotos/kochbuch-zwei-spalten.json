@@ -1,0 +1,33 @@
+{
+  "titel": "Omas Apfelpfannkuchen",
+  "text": [
+    "Zutaten",
+    "Für 4 Personen",
+    "250 g Mehl",
+    "500 ml Milch",
+    "4 Eier",
+    "2 Äpfel",
+    "1 Prise Salz",
+    "3 EL Zucker",
+    "Butter zum Braten"
+  ],
+  "portionen": 4.0,
+  "zutaten": [
+    "250 g Mehl",
+    "500 ml Milch",
+    "4 Eier",
+    "2 Äpfel",
+    "1 Prise Salz",
+    "3 EL Zucker",
+    "Butter zum Braten"
+  ],
+  "einkauf": {
+    "Mehl": { "g": 250.0 },
+    "Milch": { "ml": 500.0 },
+    "Eier": { "piece": 4.0 },
+    "Äpfel": { "piece": 2.0 },
+    "Salz": { "small": 1.0 },
+    "Zucker": { "ml": 45.0 },
+    "Butter": { "small": 0.0 }
+  }
+}

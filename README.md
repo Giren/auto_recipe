@@ -42,11 +42,31 @@ Wählst du ein anderes Produkt oder einen anderen Suchbegriff, wird das für die
 | `manager.py` | Zustand und Abläufe |
 | `websocket.py` | Befehle der Oberfläche |
 | `frontend/auto-recipe-panel.js` | Seite |
+| `frontend/photo.js` | Ablauf der Fotoerkennung |
 | `frontend/photo-image.js` | Foto aufbereiten: Schatten, Spiegelungen, Dark Mode |
 | `frontend/photo-layout.js` | Erkannte Wörter zu Zutatenzeilen zusammensetzen |
 | `frontend/ocr/` | Lokale Texterkennung |
 
-`core/` hängt nicht von Home Assistant ab: `pip install pytest && pytest`. Die Fotozeilen prüft `node --test tests/*.mjs` (ab Node 22).
+## Tests
+
+Bei jeder Änderung laufen auf GitHub automatisch Tests mit Beispielrezepten aus `tests/beispiele/`:
+
+| Ordner | Was geprüft wird |
+|---|---|
+| `links/` | Gespeicherte Rezeptseiten bis zur Einkaufsliste |
+| `youtube/` | Videobeschreibungen, erste Zeile ist der Videotitel |
+| `fotos/` | Nachgestellte Fotos mit der echten Texterkennung im Browser |
+
+**Neues Beispiel:** Rezept in den passenden Ordner legen und daneben eine gleichnamige `.json` mit dem erwarteten Ergebnis, am besten von einem ähnlichen Beispiel kopiert. Das Repo ist öffentlich, also nur eigene oder erfundene Inhalte verwenden.
+
+Auf dem eigenen Rechner (Python, Node 22 und Google Chrome):
+
+```bash
+pip install pytest && pytest
+npm install --no-save playwright-core@1 && node --test tests/*.mjs
+```
+
+Die Netzabrufe selbst, Picnic und die Oberfläche in Home Assistant prüfen diese Tests nicht.
 
 ## Regeln
 

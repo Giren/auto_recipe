@@ -1,6 +1,5 @@
 /* Seite "Rezepte": Rezepte sammeln, Produkte pruefen, Warenkorb fuellen. */
 
-const OCR = "/auto_recipe_static/ocr";
 const IMG = "https://storefront-prod.de.picnicinternational.com/static/images";
 
 const STYLE = `
@@ -519,61 +518,14 @@ class AutoRecipePanel extends HTMLElement {
   /** Texterkennung komplett im Browser; das Foto geht nur an das eigene Home Assistant. */
   async _readPhoto(file) {
     const ok = await this._do("Foto wird gelesen. Das dauert beim ersten Mal etwas länger …", async () => {
-      const [{ cleanPixels }, { readLayout }, { default: Tesseract }] = await Promise.all([
-        load("photo-image.js"), load("photo-layout.js"), import(`${OCR}/tesseract.esm.min.js`),
-      ]);
-      const bitmap = await this._openImage(file);
-      const canvas = this._scaled(bitmap, 2400);
-      const context = canvas.getContext("2d", { willReadFrequently: true });
-      const image = context.getImageData(0, 0, canvas.width, canvas.height);
-      cleanPixels(image.data, canvas.width, canvas.height);
-      context.putImageData(image, 0, 0);
-      let worker;
-      try {
-        worker = await Tesseract.createWorker("deu", 1, {
-          workerPath: new URL(`${OCR}/worker.min.js`, location.origin).href,
-          corePath: new URL(`${OCR}/tesseract-core-simd-lstm.wasm.js`, location.origin).href,
-          langPath: new URL(OCR, location.origin).href,
-          workerBlobURL: false,
-        });
-        // Modus 3 trennt Spalten; readLayout setzt Menge und Zutat wieder zusammen.
-        await worker.setParameters({ tessedit_pageseg_mode: "3" });
-        const { data } = await worker.recognize(canvas, {}, { blocks: true });
-        const lines = (data.blocks || []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines.map((l) =>
-          l.words.map((w) => ({ t: w.text, c: w.confidence, ...w.bbox })))));
-        const found = readLayout(lines);
-        if (!found.lines.length) throw new Error("Auf dem Foto wurden keine Zutaten erkannt. Fotografiere die Zutatenliste gerade und bei gutem Licht.");
-        this._draft = { ...this._draft, text: found.lines.join("\n"), title: found.title, photo: this._jpeg(bitmap), showText: true };
-      } finally {
-        await worker?.terminate();
-      }
+      const { readPhoto } = await load("photo.js");
+      const { title, lines, photo } = await readPhoto(file);
+      this._draft = { ...this._draft, text: lines.join("\n"), title, photo, showText: true };
     });
     if (ok) {
       this._message = { kind: "ok", text: "Zutaten erkannt. Prüfe Name und Mengen kurz: Spiegelungen können Wörter verdecken, und ½, ¼ und ¾ werden leicht verwechselt." };
       this._render();
     }
-  }
-
-  async _openImage(file) {
-    try {
-      return await createImageBitmap(file, { imageOrientation: "from-image" });
-    } catch {
-      throw new Error("Dieses Bild lässt sich nicht öffnen. Nimm ein JPG oder PNG.");
-    }
-  }
-
-  _scaled(bitmap, longest) {
-    const scale = Math.min(1, longest / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext("2d", { willReadFrequently: true }).drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    return canvas;
-  }
-
-  /** Verkleinertes Foto als Quelle; Aufnahmeort und andere Metadaten fallen dabei weg. */
-  _jpeg(bitmap) {
-    return this._scaled(bitmap, 1600).toDataURL("image/jpeg", 0.8).split(",")[1];
   }
 
   // --- Einkauf pruefen -----------------------------------------------------

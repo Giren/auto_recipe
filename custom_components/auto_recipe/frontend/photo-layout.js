@@ -44,6 +44,13 @@ function middle(word) {
   return (word.y0 + word.y1 - depth * (word.y1 - word.y0)) / 2;
 }
 
+/** Schriftgroesse eines Wortes: Hoehe, die ein Grossbuchstabe darin haette. */
+function letter(word) {
+  const below = /[gjpqy()]/.test(word.t) ? 0.28 : /[,;]/.test(word.t) ? 0.14 : 0;
+  const above = /[ÄÖÜ]/.test(word.t) ? 1.2 : /[\p{Lu}\dbdfhkltßäöü()]/u.test(word.t) ? 1 : 0.75;
+  return (word.y1 - word.y0) / (above + below);
+}
+
 /** Zeilen an grossen Luecken trennen und Bildrauschen weglassen. */
 function segments(lines) {
   const heights = lines.flat().filter((w) => w.c >= 80 && hasWord(w.t)).map((w) => w.y1 - w.y0);
@@ -56,10 +63,11 @@ function segments(lines) {
       const text = tidy(part.map((w) => w.t).join(" "));
       const sure = Math.max(...part.map((w) => w.c));
       const height = median(part.map((w) => w.y1 - w.y0));
+      const font = median(part.filter((w) => /[\p{L}\d]/u.test(w.t)).map(letter));
       const amount = ONLY_AMOUNT.test(text);
       if ((amount || (hasWord(text) && sure >= 55)) && height > size * 0.4) {
         result.push({
-          text, height, amount, words: part,
+          text, font, amount, words: part,
           x0: part[0].x0, x1: part[part.length - 1].x1,
           x: (part[0].x0 + part[part.length - 1].x1) / 2,
           y: part.reduce((sum, w) => sum + middle(w), 0) / part.length,
@@ -101,8 +109,16 @@ function straighten(parts, size) {
   for (const part of parts) part.row = part.y - slope(part.y) * part.x;
 }
 
+/** Zeilen aus dem zweiten Durchgang: nur Mengen, die der erste uebersehen hat. */
+function missedAmounts(extra, parts) {
+  const overlaps = (a) => (b) =>
+    b.words.some((w) => a.words.some((v) => v.x0 < w.x1 && w.x0 < v.x1 && v.y0 < w.y1 && w.y0 < v.y1));
+  return segments(extra).parts.filter((p) =>
+    p.amount && /\d|[½⅓⅔¼¾⅛]/.test(p.text) && Math.min(...p.words.map((w) => w.c)) >= 60 && !parts.some(overlaps(p)));
+}
+
 /** Nur den Bereich der Zutatenliste behalten. */
-function ingredientArea(parts, size) {
+function ingredientArea(parts, size, font) {
   const header = parts.find((p) => HEADER.test(p.text));
   let area = parts;
   if (header) {
@@ -110,7 +126,7 @@ function ingredientArea(parts, size) {
   } else {
     // Ohne "Zutaten" ist eine deutlich groessere Zeile oben die Ueberschrift.
     const firstAmount = Math.min(...parts.filter((p) => STARTS_WITH_QUANTITY.test(p.text)).map((p) => p.row));
-    const heading = parts.filter((p) => p.row < firstAmount - size * 0.5 && p.height > size * 1.25).pop();
+    const heading = parts.filter((p) => p.row < firstAmount - size * 0.5 && p.font > font * 1.12).pop();
     if (heading) area = parts.filter((p) => p.row > heading.row + size * 0.5);
   }
   const top = header ? header.row : -Infinity;
@@ -124,12 +140,12 @@ function ingredientArea(parts, size) {
   return { header, area: area.filter((p) => p !== header) };
 }
 
-function findTitle(parts, header, size) {
+function findTitle(parts, header, font) {
   const above = parts.filter((p) => p !== header && hasWord(p.text) && (!header || p.row < header.row));
   const best = above
     .filter((p) => (p.text.match(/\p{L}/gu) || []).length >= 4 && !p.amount && !STARTS_WITH_QUANTITY.test(p.text))
-    .sort((a, b) => b.height - a.height)[0];
-  if (!best || best.height < size * 1.15) return "";
+    .sort((a, b) => b.font - a.font)[0];
+  if (!best || best.font < font * 1.12) return "";
   return best.text.replace(/^(?:[^\p{L}\d]|\S(?=\s))+\s*/u, "").replace(/\s*(?:\.{2,}|…)$/, " …").trim();
 }
 
@@ -153,11 +169,13 @@ function continues(item, text) {
 }
 
 /** Liefert { title, lines }; lines enthaelt je Zutat genau eine Zeile. */
-export function readLayout(ocrLines) {
+export function readLayout(ocrLines, extraLines = []) {
   const { parts, size } = segments(ocrLines);
+  parts.push(...missedAmounts(extraLines, parts));
+  const font = median(parts.map((p) => p.font));
   straighten(parts, size);
   parts.sort((a, b) => a.row - b.row);
-  const { header, area } = ingredientArea(parts, size);
+  const { header, area } = ingredientArea(parts, size, font);
 
   const names = [];
   for (const part of area.filter((p) => !p.amount)) {
@@ -191,5 +209,5 @@ export function readLayout(ocrLines) {
     }
   }
   const lines = items.map((i) => join(i.amount, i.name.replace(/[,;]$/, "")));
-  return { title: findTitle(parts, header, size), lines: header ? [header.text, ...lines] : lines };
+  return { title: findTitle(parts, header, font), lines: header ? [header.text, ...lines] : lines };
 }

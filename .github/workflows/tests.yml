@@ -21,4 +21,5 @@ jobs:
       - run: pip install pytest
       - run: pytest -q tests
       - run: node --check --input-type=module < custom_components/auto_recipe/frontend/auto-recipe-panel.js
+      - run: npm install --no-save --no-package-lock playwright-core@1
       - run: node --test tests/*.mjs

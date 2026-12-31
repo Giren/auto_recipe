@@ -1,0 +1,29 @@
+{
+  "titel": "Schneller Gurkensalat",
+  "text": [
+    "2 Salatgurken",
+    "200 g Joghurt",
+    "2 EL Essig",
+    "1 TL Zucker",
+    "Salz, Pfeffer",
+    "1 Bund Dill"
+  ],
+  "portionen": null,
+  "zutaten": [
+    "2 Salatgurken",
+    "200 g Joghurt",
+    "2 EL Essig",
+    "1 TL Zucker",
+    "Salz, Pfeffer",
+    "1 Bund Dill"
+  ],
+  "einkauf": {
+    "Salatgurken": { "piece": 2.0 },
+    "Joghurt": { "g": 200.0 },
+    "Essig": { "ml": 30.0 },
+    "Zucker": { "ml": 5.0 },
+    "Salz": { "small": 0.0 },
+    "Pfeffer": { "small": 0.0 },
+    "Dill": { "pack": 1.0 }
+  }
+}

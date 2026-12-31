@@ -1,0 +1,28 @@
+{
+  "titel": "Saftige Lasagne Rezept, einfach selber machen",
+  "portionen": null,
+  "zutaten": [
+    "500 gr. Rinderhackfleisch",
+    "400 gr. gehackte Tomaten",
+    "2 Essl. Öl",
+    "2 x Knoblauchzehe",
+    "schw. Pfeffer",
+    "30 gr. Butter",
+    "550 ml kalte Milch",
+    "Muskatnuss",
+    "Lasagneblätter",
+    "geriebener Gouda"
+  ],
+  "einkauf": {
+    "Rinderhackfleisch": { "g": 500.0 },
+    "gehackte Tomaten": { "g": 400.0 },
+    "Öl": { "ml": 30.0 },
+    "Knoblauch": { "small": 2.0 },
+    "Pfeffer": { "small": 0.0 },
+    "Butter": { "g": 30.0 },
+    "Milch": { "ml": 550.0 },
+    "Muskatnuss": { "small": 0.0 },
+    "Lasagneblätter": { "small": 0.0 },
+    "geriebener Gouda": { "small": 0.0 }
+  }
+}

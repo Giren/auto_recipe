@@ -1,0 +1,16 @@
+{
+  "titel": "Bohnenpfanne",
+  "portionen": 2.0,
+  "zutaten": [
+    "2 Dosen Kidneybohnen (à 400 g)",
+    "1 rote Paprika",
+    "1 TL Paprika, edelsüß",
+    "½ Bund Petersilie"
+  ],
+  "einkauf": {
+    "Kidneybohnen": { "g": 800.0 },
+    "rote Paprika": { "piece": 1.0 },
+    "Paprikapulver": { "ml": 5.0 },
+    "Petersilie": { "pack": 0.5 }
+  }
+}

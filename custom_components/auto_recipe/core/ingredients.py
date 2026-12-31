@@ -103,7 +103,7 @@ VAGUE = {"etwas", "wenig", "ein wenig", "einige", "n. b", "evtl", "ggf", "option
 FILLER = re.compile(
     r"^(?:frisch(?:e[rsnm]?)?|gro(?:ß|ss)(?:e[rsnm]?)?|mittelgro(?:ß|ss)(?:e[rsnm]?)?"
     r"|klein(?:e[rsnm]?)?|mittlere[rsnm]?|reife?[rsnm]?|gehäufte?[rsnm]?"
-    r"|gestrichene?[rsnm]?|gestr\.|geh\.|x|ca\.?|circa|etwa|evtl\.?|ggf\.?|etwas|einige|wenig"
+    r"|gestrichene?[rsnm]?|gestr\.|geh\.|schw\.|x|ca\.?|circa|etwa|evtl\.?|ggf\.?|etwas|einige|wenig"
     r"|fein(?:e[rsnm]?)?|zimmerwarme[rsnm]?|weiche[rsnm]?|kalte[rsnm]?"
     r"|lauwarme[rsnm]?|warme[rsnm]?|gute[rsnm]?)\s+",
     re.I,
@@ -226,7 +226,8 @@ def parse_line(line: str) -> list[Ingredient]:
         rest = text[match.end() :].strip()
         if unit and rest and (qty is not None or unit[0] in ("small", "pack")):
             dim, factor = unit
-            text = rest
+            # '2 cm Stück Ingwer'
+            text = re.sub(r"^Stück\s+(?=\S)", "", rest)
             qty = 1 if qty is None else qty
 
     amount = (qty or 0) * factor

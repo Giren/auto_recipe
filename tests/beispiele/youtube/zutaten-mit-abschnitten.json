@@ -1,0 +1,20 @@
+{
+  "titel": "Hähnchen-Curry wie im Urlaub",
+  "portionen": 4.0,
+  "zutaten": [
+    "500 g Hähnchenbrustfilet",
+    "3 Möhren (ca. 250 g)",
+    "2 Dosen Kokosmilch (800 ml)",
+    "1 Prise Salz",
+    "200 g Langkornreis",
+    "2 - 3 Stängel frischer Koriander zum Garnieren"
+  ],
+  "einkauf": {
+    "Hähnchenbrustfilet": { "g": 500.0 },
+    "Möhren": { "g": 250.0 },
+    "Kokosmilch": { "ml": 800.0 },
+    "Salz": { "small": 1.0 },
+    "Langkornreis": { "g": 200.0 },
+    "Koriander": { "small": 3.0 }
+  }
+}
