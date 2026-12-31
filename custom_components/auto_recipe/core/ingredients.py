@@ -24,7 +24,9 @@ UNITS: dict[str, tuple[str, float]] = {
     "liter": ("ml", 1000),
     "el": ("ml", 15),
     "esslöffel": ("ml", 15),
+    "essl": ("ml", 15),
     "tl": ("ml", 5),
+    "teel": ("ml", 5),
     "teelöffel": ("ml", 5),
     "tasse": ("ml", 200),
     "tassen": ("ml", 200),
@@ -67,6 +69,10 @@ UNITS: dict[str, tuple[str, float]] = {
     "blätter": ("small", 1),
     "zweig": ("small", 1),
     "zweige": ("small", 1),
+    "stängel": ("small", 1),
+    "cm": ("small", 1),
+    "kugel": ("pack", 1),
+    "kugeln": ("pack", 1),
     "stiel": ("small", 1),
     "stiele": ("small", 1),
     "stange": ("piece", 1),
@@ -97,7 +103,7 @@ VAGUE = {"etwas", "wenig", "ein wenig", "einige", "n. b", "evtl", "ggf", "option
 FILLER = re.compile(
     r"^(?:frisch(?:e[rsnm]?)?|gro(?:ß|ss)(?:e[rsnm]?)?|mittelgro(?:ß|ss)(?:e[rsnm]?)?"
     r"|klein(?:e[rsnm]?)?|mittlere[rsnm]?|reife?[rsnm]?|gehäufte?[rsnm]?"
-    r"|gestrichene?[rsnm]?|ca\.?|circa|etwa|evtl\.?|ggf\.?|etwas|einige|wenig"
+    r"|gestrichene?[rsnm]?|gestr\.|geh\.|schw\.|x|ca\.?|circa|etwa|evtl\.?|ggf\.?|etwas|einige|wenig"
     r"|fein(?:e[rsnm]?)?|zimmerwarme[rsnm]?|weiche[rsnm]?|kalte[rsnm]?"
     r"|lauwarme[rsnm]?|warme[rsnm]?|gute[rsnm]?)\s+",
     re.I,
@@ -176,9 +182,11 @@ def make_key(name: str) -> str:
 
 def clean_name(name: str) -> str:
     """Aus 'grosse Zwiebel(n), gewuerfelt' wird 'Zwiebel'."""
+    if re.search(r"\bpaprika\b.*(?:edelsüß|edelsüss|rosenscharf|geräuchert)", name, re.I):
+        return "Paprikapulver"  # Das Gewuerz, nicht das Gemuese.
     name = re.sub(r"(\w)/[a-zäöü]{1,2}(?=\s|,|$)", r"\1", name)
     name = re.sub(r"\([^)]*\)", " ", re.sub(r"(\w)\([a-zäöü]{1,3}\)", r"\1", name))
-    name = re.split(r"[,;]|\s+oder\s+", name)[0]
+    name = re.split(r"[,;]|\s+oder\s+|\s+/\s+|\s+z\.\s?b\.", name, flags=re.I)[0]
     name = re.sub(r"[()\[\]*•·]", " ", name)
     name = re.sub(r"\s+", " ", name).strip(" .:-–")
     while (short := FILLER.sub("", name)) != name:
@@ -218,14 +226,22 @@ def parse_line(line: str) -> list[Ingredient]:
         rest = text[match.end() :].strip()
         if unit and rest and (qty is not None or unit[0] in ("small", "pack")):
             dim, factor = unit
-            text = rest
+            # '2 cm Stück Ingwer'
+            text = re.sub(r"^Stück\s+(?=\S)", "", rest)
             qty = 1 if qty is None else qty
 
     amount = (qty or 0) * factor
     # '2 Dosen Tomaten (à 400 g)': die Groesse der Packung ist genauer.
     if dim in ("pack", "piece") and qty and (size := SIZE_RE.search(text)):
+        dim_was_pack = dim == "pack"
         dim, size_factor = UNITS[size[2].lower()]
-        amount = qty * to_float(size[1]) * size_factor
+        # 'à 400 g' gilt je Dose. '3 Möhren (ca. 250 g)' und '2 Dosen (800 g)'
+        # meinen alles zusammen, denn so grosse Dosen sind selten.
+        measure = to_float(size[1]) * size_factor
+        each = (dim_was_pack and measure <= 500) or re.search(
+            r"à|je|\ba\b", size[0], re.I
+        )
+        amount = (qty if each else 1) * measure
         text = text.replace(size[0], "(")
 
     raw_name = (
@@ -233,8 +249,14 @@ def parse_line(line: str) -> list[Ingredient]:
     )
     if raw_name in SMALL_NAMES:
         dim, amount = "small", qty or 1
-    if qty is None and " und " in text and "," not in text:
-        names = text.split(" und ")
+    listed = re.split(r",\s*|\s+und\s+", text)
+    if qty is None and (
+        "," not in text
+        # 'Salz, Pfeffer' sind zwei Zutaten, 'Butter, weich' ist eine.
+        or all(re.search(r"(?:^|\s)[A-ZÄÖÜ][^\s]*$", x) for x in listed)
+        and not re.search(r",\s*(?:zum|zur|für|in|nach|aus|vom|z\.)\b", text)
+    ):
+        names = listed
     else:
         names = [text]
 

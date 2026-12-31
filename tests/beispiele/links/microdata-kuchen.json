@@ -1,0 +1,20 @@
+{
+  "titel": "Zitronenkuchen vom Blech",
+  "portionen": 20.0,
+  "zutaten": [
+    "350 g Mehl",
+    "300 g weiche Butter",
+    "6 Ei(er)",
+    "1 Pck. Backpulver",
+    "3 Zitronen, davon der Saft",
+    "250 g Puderzucker"
+  ],
+  "einkauf": {
+    "Mehl": { "g": 350.0 },
+    "Butter": { "g": 300.0 },
+    "Eier": { "piece": 6.0 },
+    "Backpulver": { "pack": 1.0 },
+    "Zitronen": { "piece": 3.0 },
+    "Puderzucker": { "g": 250.0 }
+  }
+}

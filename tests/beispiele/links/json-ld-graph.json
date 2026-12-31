@@ -1,0 +1,25 @@
+{
+  "titel": "Kürbissuppe mit Ingwer",
+  "portionen": 4.0,
+  "zutaten": [
+    "1 kg Hokkaidokürbis(se)",
+    "1 große Zwiebel(n), gewürfelt",
+    "2 Zehe/n Knoblauch",
+    "1 Stück(e) Ingwer, ca. 3 cm",
+    "750 ml Gemüsebrühe",
+    "200 ml Kokosmilch",
+    "2 EL Olivenöl",
+    "etwas Salz und Pfeffer"
+  ],
+  "einkauf": {
+    "Hokkaidokürbis": { "g": 1000.0 },
+    "Zwiebel": { "piece": 1.0 },
+    "Knoblauch": { "small": 2.0 },
+    "Ingwer": { "piece": 1.0 },
+    "Gemüsebrühe": { "ml": 750.0 },
+    "Kokosmilch": { "ml": 200.0 },
+    "Olivenöl": { "ml": 30.0 },
+    "Salz": { "small": 0.0 },
+    "Pfeffer": { "small": 0.0 }
+  }
+}

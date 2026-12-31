@@ -1,0 +1,23 @@
+{
+  "titel": "CHICKEN CURRY in 20 Minuten",
+  "portionen": 3.0,
+  "zutaten": [
+    "2 Hähnchenbrustfilets",
+    "2 cm Stück Ingwer",
+    "3 El Naturjoghurt oder 100 ml Kokosmilch",
+    "1 Tl Kurkuma",
+    "1/2 Tl Koriander gemahlen",
+    "1/4 Tl Kreuzkümmel",
+    "Salz, Pfeffer"
+  ],
+  "einkauf": {
+    "Hähnchenbrustfilets": { "piece": 2.0 },
+    "Ingwer": { "small": 2.0 },
+    "Naturjoghurt": { "ml": 45.0 },
+    "Kurkuma": { "ml": 5.0 },
+    "Koriander gemahlen": { "ml": 2.5 },
+    "Kreuzkümmel": { "ml": 1.25 },
+    "Salz": { "small": 0.0 },
+    "Pfeffer": { "small": 0.0 }
+  }
+}

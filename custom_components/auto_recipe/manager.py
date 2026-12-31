@@ -1,8 +1,11 @@
-"""Zustand: gesammelte Rezepte, Verlauf, Vorraete, gemerkte Produkte."""
+"""Zustand: gesammelte Rezepte, Rezeptbuch, Vorraete, gemerkte Produkte."""
 
 from __future__ import annotations
 
+import base64
+import binascii
 from collections.abc import Callable
+from pathlib import Path
 import re
 from typing import Any
 import uuid
@@ -11,14 +14,29 @@ from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import DEFAULT_PANTRY, DEFAULT_PORTIONS, DOMAIN, HISTORY_LIMIT
+from .const import (
+    DEFAULT_PANTRY,
+    DEFAULT_PORTIONS,
+    DOMAIN,
+    HISTORY_LIMIT,
+    MAX_PHOTO_BYTES,
+    PHOTO_DIR,
+)
 from .core.ingredients import aggregate, make_key
 from .core.matching import name_score, rank
 from .core.recipe import RecipeError, parse_html, parse_text
-from .fetch import check_url, fetch_html
+from .core.youtube import is_youtube, parse_video, video_id
+from .fetch import check_url, fetch_html, fetch_video
 from .picnic import PicnicCart, PicnicError, PicnicTimeout
 
 PRODUCT_FIELDS = ("id", "name", "unit_quantity", "price", "image_id")
+# Das gehoert nur in die Sammlung, nicht ins Rezeptbuch.
+COLLECTION_FIELDS = ("id", "saved_id", "error")
+
+
+def _identity(recipe: dict[str, Any]) -> Any:
+    """Gleiche Quelle oder gleicher Inhalt ist dasselbe Rezept."""
+    return recipe.get("url") or (recipe["title"], tuple(recipe["ingredients"]))
 
 
 class RecipeManager:
@@ -30,6 +48,8 @@ class RecipeManager:
         self._store: Store[dict[str, Any]] = Store(hass, 1, DOMAIN, private=True)
         self._listeners: set[Callable[[], None]] = set()
         self.data: dict[str, Any] = {}
+        self._photo_dir = Path(hass.config.path(PHOTO_DIR))
+        self._photos: set[str] = set()
 
     async def async_load(self) -> None:
         """Gespeicherten Stand laden."""
@@ -40,11 +60,30 @@ class RecipeManager:
             "remembered": {},
             **(await self._store.async_load() or {}),
         }
+        self._photos = await self.hass.async_add_executor_job(self._list_photos)
+        # Bis 0.1 gab es nur einen Verlauf der Einkaeufe, mit Wiederholungen.
+        unique: dict[Any, dict[str, Any]] = {}
+        for recipe in self.data["history"]:
+            unique.setdefault(_identity(recipe), recipe)
+        self.data["history"] = list(unique.values())
+        for recipe in reversed(self.data["collection"]):
+            if not recipe.get("saved_id"):
+                self._remember(recipe)
 
     @callback
     def state(self) -> dict[str, Any]:
         """Stand fuer die Oberflaeche."""
-        return {**self.data, "picnic_ready": self.picnic.ready}
+
+        def public(recipe: dict[str, Any]) -> dict[str, Any]:
+            shown = {k: v for k, v in recipe.items() if k != "source_text"}
+            return {**shown, "has_text": bool(recipe.get("source_text"))}
+
+        return {
+            **self.data,
+            "collection": [public(r) for r in self.data["collection"]],
+            "history": [public(r) for r in self.data["history"]],
+            "picnic_ready": self.picnic.ready,
+        }
 
     @callback
     def subscribe(self, listener: Callable[[], None]) -> Callable[[], None]:
@@ -54,22 +93,91 @@ class RecipeManager:
 
     async def _changed(self) -> None:
         await self._store.async_save(self.data)
+        used = {
+            r["photo"]
+            for r in (*self.data["collection"], *self.data["history"])
+            if r.get("photo")
+        }
+        if stale := self._photos - used:
+            await self.hass.async_add_executor_job(self._delete_photos, stale)
+        self._photos = used
         for listener in list(self._listeners):
             listener()
+
+    # --- Fotos -------------------------------------------------------------
+
+    def _list_photos(self) -> set[str]:
+        return {p.stem for p in self._photo_dir.glob("*.jpg")}
+
+    def _delete_photos(self, names: set[str]) -> None:
+        for name in names:
+            (self._photo_dir / f"{name}.jpg").unlink(missing_ok=True)
+
+    def _write_photo(self, name: str, content: bytes) -> None:
+        self._photo_dir.mkdir(exist_ok=True)
+        (self._photo_dir / f"{name}.jpg").write_bytes(content)
+
+    # --- Rezeptbuch --------------------------------------------------------
+
+    def _saved(self, saved_id: str | None) -> dict[str, Any] | None:
+        return next((r for r in self.data["history"] if r["id"] == saved_id), None)
+
+    def _remember(self, recipe: dict[str, Any], ordered: str | None = None) -> None:
+        """Rezept der Sammlung vorn im Rezeptbuch ablegen oder dort erneuern."""
+        if not recipe["ingredients"]:
+            return
+        old = self._saved(recipe.get("saved_id")) or next(
+            (r for r in self.data["history"] if _identity(r) == _identity(recipe)), None
+        )
+        saved = {
+            "added": dt_util.now().isoformat(),
+            "ordered": None,
+            **(old or {}),
+            **{k: v for k, v in recipe.items() if k not in COLLECTION_FIELDS},
+            "id": old["id"] if old else uuid.uuid4().hex,
+        }
+        if ordered:
+            saved["ordered"] = ordered
+        recipe["saved_id"] = saved["id"]
+        self.data["history"] = [
+            saved,
+            *(r for r in self.data["history"] if r is not old),
+        ][:HISTORY_LIMIT]
+
+    async def source(self, recipe_id: str) -> dict[str, str | None]:
+        """Foto oder Originaltext eines Rezepts."""
+        for recipe in (*self.data["collection"], *self.data["history"]):
+            if recipe["id"] != recipe_id:
+                continue
+            photo = None
+            if name := recipe.get("photo"):
+                path = self._photo_dir / f"{name}.jpg"
+                try:
+                    content = await self.hass.async_add_executor_job(path.read_bytes)
+                except OSError as err:
+                    raise RecipeError("Das Foto ist nicht mehr da.") from err
+                photo = base64.b64encode(content).decode()
+            return {"photo": photo, "text": recipe.get("source_text")}
+        raise RecipeError("Das Rezept ist nicht mehr gespeichert.")
+
+    async def delete_saved(self, recipe_id: str) -> None:
+        """Aus dem Rezeptbuch loeschen."""
+        self.data["history"] = [r for r in self.data["history"] if r["id"] != recipe_id]
+        await self._changed()
 
     # --- Rezepte -----------------------------------------------------------
 
     async def _collect(self, recipe: dict[str, Any]) -> None:
         servings = recipe.get("servings")
         pieces = recipe.get("yield_kind") == "stück"
-        self.data["collection"].append(
-            {
-                **recipe,
-                "id": uuid.uuid4().hex,
-                # Kuchen und Kekse nicht auf vier Stueck herunterrechnen.
-                "target": servings if pieces and servings else DEFAULT_PORTIONS,
-            }
-        )
+        recipe = {
+            **recipe,
+            "id": uuid.uuid4().hex,
+            # Kuchen und Kekse nicht auf vier Stueck herunterrechnen.
+            "target": servings if pieces and servings else DEFAULT_PORTIONS,
+        }
+        self.data["collection"].append(recipe)
+        self._remember(recipe)
         await self._changed()
 
     def _check_duplicate(self, url: str) -> None:
@@ -77,20 +185,45 @@ class RecipeManager:
             raise RecipeError("Dieses Rezept ist schon in der Sammlung.")
 
     async def import_url(self, url: str) -> None:
-        """Rezept von einer Webseite sammeln."""
+        """Rezept von einer Webseite oder aus einer Videobeschreibung sammeln."""
         url = url.strip()
         if "://" not in url:
             url = f"https://{url}"
         check_url(url)
+        if is_youtube(url):
+            if not (identifier := video_id(url)):
+                raise RecipeError("Das ist kein Link zu einem einzelnen Video.")
+            self._check_duplicate(f"https://www.youtube.com/watch?v={identifier}")
+            title, description = await fetch_video(identifier)
+            recipe = parse_video(identifier, title, description)
+            self._check_duplicate(recipe["url"])
+            await self._collect(recipe)
+            return
         self._check_duplicate(url)
         html, final_url = await fetch_html(url)
         recipe = await self.hass.async_add_executor_job(parse_html, html, final_url)
         self._check_duplicate(final_url)
         await self._collect(recipe)
 
-    async def import_text(self, text: str, title: str) -> None:
-        """Rezept aus Text sammeln."""
-        await self._collect(parse_text(text, title))
+    async def import_text(self, text: str, title: str, photo: str = "") -> None:
+        """Rezept aus Text sammeln, bei einem Foto samt Bild."""
+        recipe = parse_text(text, title)
+        if photo:
+            try:
+                content = base64.b64decode(photo, validate=True)
+            except (binascii.Error, ValueError) as err:
+                raise RecipeError("Das Foto ist beschädigt.") from err
+            if not content.startswith(b"\xff\xd8\xff") or len(content) > MAX_PHOTO_BYTES:
+                raise RecipeError("Das Foto ist zu groß oder kein JPG.")
+            name = uuid.uuid4().hex
+            try:
+                await self.hass.async_add_executor_job(self._write_photo, name, content)
+            except OSError as err:
+                raise RecipeError("Das Foto konnte nicht gespeichert werden.") from err
+            recipe.update(source="photo", photo=name)
+        else:
+            recipe["source_text"] = text
+        await self._collect(recipe)
 
     async def handle_share(self, event: Event) -> None:
         """'Teilen -> Home Assistant' vom Handy."""
@@ -128,9 +261,13 @@ class RecipeManager:
     async def update_recipe(self, recipe_id: str, changes: dict[str, Any]) -> None:
         """Portionen oder Zutaten aendern."""
         recipe = self._recipe(recipe_id)
+        if "ingredients" in changes:
+            lines = [x.strip() for x in changes["ingredients"]]
+            changes["ingredients"] = [x for x in lines if re.search(r"[^\W\d_]{2}", x)]
         recipe.update(changes)
         if recipe["ingredients"]:
             recipe.pop("error", None)
+            self._remember(recipe)
         await self._changed()
 
     async def remove_recipe(self, recipe_id: str) -> None:
@@ -139,14 +276,16 @@ class RecipeManager:
         await self._changed()
 
     async def reuse(self, recipe_id: str) -> None:
-        """Rezept aus dem Verlauf erneut sammeln."""
-        for recipe in self.data["history"]:
-            if recipe["id"] == recipe_id:
-                copy = {k: v for k, v in recipe.items() if k != "ordered"}
-                self.data["collection"].append({**copy, "id": uuid.uuid4().hex})
-                await self._changed()
-                return
-        raise RecipeError("Das Rezept ist nicht mehr im Verlauf.")
+        """Rezept aus dem Rezeptbuch erneut sammeln."""
+        if not (saved := self._saved(recipe_id)):
+            raise RecipeError("Das Rezept ist nicht mehr im Rezeptbuch.")
+        if any(r.get("saved_id") == recipe_id for r in self.data["collection"]):
+            raise RecipeError("Dieses Rezept ist schon in der Sammlung.")
+        copy = {k: v for k, v in saved.items() if k not in ("ordered", "added")}
+        copy.update(id=uuid.uuid4().hex, saved_id=recipe_id)
+        self.data["collection"].append(copy)
+        self._remember(copy)
+        await self._changed()
 
     # --- Einkauf -----------------------------------------------------------
 
@@ -200,7 +339,7 @@ class RecipeManager:
     async def add_to_cart(
         self, items: list[dict[str, Any]], recipe_ids: list[str], retry: bool
     ) -> list[dict[str, Any]]:
-        """Produkte hinzufuegen; danach wandern die Rezepte in den Verlauf."""
+        """Produkte hinzufuegen; danach verlassen die Rezepte die Sammlung."""
         done = [r for r in self.data["collection"] if r["id"] in recipe_ids]
         if not retry:
             if len(done) != len(set(recipe_ids)) or not done:
@@ -235,10 +374,8 @@ class RecipeManager:
         if not retry:
             if any(r["ok"] or r["unclear"] for r in results):
                 now = dt_util.now().isoformat()
-                self.data["history"] = [
-                    *({**r, "ordered": now} for r in done),
-                    *self.data["history"],
-                ][:HISTORY_LIMIT]
+                for recipe in reversed(done):
+                    self._remember(recipe, ordered=now)
             else:
                 self.data["collection"] = done + self.data["collection"]
         await self._changed()

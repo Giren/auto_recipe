@@ -1,0 +1,41 @@
+{
+  "titel": "Milder Linseneintopf …",
+  "text": [
+    "Zutaten für 2 Portionen",
+    "200 g Rote Linsen ohne Schale z.B. Berglinsen, getrocknet",
+    "1 EL Rapsöl",
+    "150 g Lauch / Porree (1 Stange)",
+    "300 g Kartoffeln",
+    "500 g passierte Tomaten (1 Packung)",
+    "250 ml Gemüsebrühe oder Fond (nach Geschmack) (1 Becher)",
+    "200 g Zucchini (1 mittelgroße)",
+    "Kräuter der Provence",
+    "2-3 Lorbeerblätter",
+    "frische Petersilie"
+  ],
+  "portionen": 2.0,
+  "zutaten": [
+    "200 g Rote Linsen ohne Schale z.B. Berglinsen, getrocknet",
+    "1 EL Rapsöl",
+    "150 g Lauch / Porree (1 Stange)",
+    "300 g Kartoffeln",
+    "500 g passierte Tomaten (1 Packung)",
+    "250 ml Gemüsebrühe oder Fond (nach Geschmack) (1 Becher)",
+    "200 g Zucchini (1 mittelgroße)",
+    "Kräuter der Provence",
+    "2-3 Lorbeerblätter",
+    "frische Petersilie"
+  ],
+  "einkauf": {
+    "Rote Linsen ohne Schale": { "g": 200.0 },
+    "Rapsöl": { "ml": 15.0 },
+    "Lauch": { "g": 150.0 },
+    "Kartoffeln": { "g": 300.0 },
+    "passierte Tomaten": { "g": 500.0 },
+    "Gemüsebrühe": { "ml": 250.0 },
+    "Zucchini": { "g": 200.0 },
+    "Kräuter der Provence": { "small": 0.0 },
+    "Lorbeerblätter": { "piece": 3.0 },
+    "Petersilie": { "small": 0.0 }
+  }
+}

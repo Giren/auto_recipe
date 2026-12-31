@@ -1,0 +1,32 @@
+{
+  "titel": "Tomatennudeln",
+  "text": [
+    "Zutaten für 3 Personen",
+    "350 g Spaghetti",
+    "2 Dosen gehackte Tomaten",
+    "2 Zwiebeln",
+    "3 EL Olivenöl",
+    "1 Bund Basilikum",
+    "Salz",
+    "Pfeffer"
+  ],
+  "portionen": 3.0,
+  "zutaten": [
+    "350 g Spaghetti",
+    "2 Dosen gehackte Tomaten",
+    "2 Zwiebeln",
+    "3 EL Olivenöl",
+    "1 Bund Basilikum",
+    "Salz",
+    "Pfeffer"
+  ],
+  "einkauf": {
+    "Spaghetti": { "g": 350.0 },
+    "gehackte Tomaten": { "pack": 2.0 },
+    "Zwiebeln": { "piece": 2.0 },
+    "Olivenöl": { "ml": 45.0 },
+    "Basilikum": { "pack": 1.0 },
+    "Salz": { "small": 0.0 },
+    "Pfeffer": { "small": 0.0 }
+  }
+}

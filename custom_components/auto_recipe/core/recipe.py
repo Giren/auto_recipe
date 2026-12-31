@@ -20,6 +20,7 @@ class _Collector(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.blocks: list[str] = []
         self.title = ""
+        self.image = ""
         self.micro: list[str] = []
         self.micro_yield = ""
         self._target: str | None = None
@@ -34,6 +35,8 @@ class _Collector(HTMLParser):
                 self._depth += 1
             return
         prop = data.get("itemprop", "").lower()
+        if tag == "meta" and data.get("property", "").lower() == "og:image":
+            self.image = self.image or data.get("content", "")
         if tag == "script" and "ld+json" in data.get("type", "").lower():
             self._start("ld", tag)
         elif tag == "title" and not self.title:
@@ -123,6 +126,16 @@ def parse_yield(value: Any) -> tuple[float | None, str]:
     return number, "stück" if pieces and not persons else "portion"
 
 
+def _image(value: Any) -> str:
+    """Erste brauchbare Bildadresse; nur https, sonst blockt der Browser."""
+    if isinstance(value, list):
+        return next((url for v in value if (url := _image(v))), "")
+    if isinstance(value, dict):
+        value = value.get("url") or value.get("contentUrl")
+    url = str(value or "").strip()
+    return url if re.match(r"https://[^\s\"']+$", url) and len(url) <= 1000 else ""
+
+
 def parse_html(html: str, url: str = "") -> dict:
     """Rezept aus einer Webseite lesen."""
     collector = _Collector()
@@ -156,10 +169,16 @@ def parse_html(html: str, url: str = "") -> dict:
     return {
         "title": title[:150] or "Rezept",
         "url": url,
+        "source": "link",
+        "image": _image((recipe or {}).get("image")) or _image(collector.image),
         "ingredients": lines,
         "servings": servings,
         "yield_kind": kind,
     }
+
+
+# Zwischenueberschriften wie "Für den Teig".
+SECTION = re.compile(r"^für (?:den|die|das) [\w-]+$", re.I)
 
 
 def parse_text(text: str, title: str = "") -> dict:
@@ -169,8 +188,8 @@ def parse_text(text: str, title: str = "") -> dict:
     kind = "portion"
     for raw in text.splitlines():
         line = re.sub(r"\s+", " ", raw).strip()
-        if not line:
-            continue
+        if not re.search(r"[^\W\d_]{2}", line):
+            continue  # Leer, nur Zeichen oder nur eine Zahl.
         if re.match(
             r"^(?:zubereitung|anleitung|so geht'?s|arbeitsschritte)\b", line, re.I
         ):
@@ -182,7 +201,7 @@ def parse_text(text: str, title: str = "") -> dict:
         ):
             servings, kind = parse_yield(line)
             continue
-        if re.match(r"^zutaten\b\W*$", line, re.I) or line.endswith(":"):
+        if re.match(r"^zutaten\b\W*$", line, re.I) or line.endswith(":") or SECTION.match(line):
             continue
         lines.append(line)
     if not lines:
@@ -190,6 +209,8 @@ def parse_text(text: str, title: str = "") -> dict:
     return {
         "title": title.strip()[:150] or "Eigenes Rezept",
         "url": "",
+        "source": "text",
+        "image": "",
         "ingredients": lines[:100],
         "servings": servings,
         "yield_kind": kind,

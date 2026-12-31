@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import shutil
 
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
@@ -21,6 +22,7 @@ from .const import (
     PANEL_ICON,
     PANEL_TITLE,
     PANEL_URL,
+    PHOTO_DIR,
     STATIC_URL,
 )
 from .manager import RecipeManager
@@ -65,3 +67,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Gespeicherte Daten loeschen."""
     await Store(hass, 1, DOMAIN).async_remove()
+    await hass.async_add_executor_job(
+        lambda: shutil.rmtree(hass.config.path(PHOTO_DIR), ignore_errors=True)
+    )
